@@ -41,6 +41,6 @@ test('runner writes the same Markdown to summary and step output', async t => {
     INPUT_PERFORMANCE: 'examples/performance.json', INPUT_METRICS: readFileSync('examples/metrics.json', 'utf8'),
   } });
   const body = readFileSync(summary, 'utf8');
-  assert.match(body, /🟢 \+7.00/);
+  assert.match(body, /🟢 \+14.00%/);
   assert.ok(readFileSync(output, 'utf8').includes(body));
 });

@@ -49,8 +49,8 @@ test('elapsed time uses the opposite direction and requires a matching profile',
   const compare = cpu => renderReport({ groups, tests, current, baseline, performance: {
     baseline: sample('a', 12), current: sample(cpu, 10),
   } });
-  assert.match(compare('a'), /12.00 ms \| 10.00 ms \| 🟢 -2.00/);
-  assert.match(compare('a'), /❌ Failed/);
+  assert.match(compare('a'), /12.00 ms \| 10.00 ms \| 🟢 -16.67%/);
+  assert.match(compare('a'), /❌ Timeout/);
   assert.match(compare('b'), /No matching baseline profile/);
   assert.doesNotMatch(compare('b'), /12.00 ms/);
 });
@@ -93,12 +93,69 @@ test('a standalone benchmark can include throughput and durations', () => {
     performance: { current: sample(60), baseline: sample(50) },
     definitions: { fps: { direction: 'higher', unit: 'fps' } },
   });
-  assert.match(body, /60.00 fps \| 🟢 \+10.00/);
+  assert.match(body, /60.00 fps \| 🟢 \+20.00%/);
   assert.doesNotMatch(body, /Coverage|Progress/);
 });
 
 test('sub-millisecond timing changes agree with the displayed values', () => {
   const run = value => ({ profile: { cpu: 'a' }, scenarios: { chart: { median: { drawMs: value } } } });
   const body = renderReport({ performance: { baseline: run(0.034), current: run(0.026) } });
-  assert.ok(body.includes('0.0340 ms | 0.0260 ms | 🟢 -0.0080'));
+  assert.ok(body.includes('0.0340 ms | 0.0260 ms | 🟢 -23.53%'));
+});
+
+function pair(scenarios, value = 100) {
+  const profile = { cpu: 'test' };
+  return {
+    current: { profile, scenarios },
+    baseline: { profile, scenarios: Object.fromEntries(Object.keys(scenarios).map(id =>
+      [id, { median: { drawMs: value, interactionMs: value } }])) },
+  };
+}
+
+test('both summaries are bounded and keep complete details', () => {
+  const data = pair(Object.fromEntries(Array.from({ length: 9 }, (_, i) =>
+    ['size' + i, { load: i, median: { drawMs: 100 - i, interactionMs: 100 } }])));
+  const body = renderReport({ performance: data, stress: data, current, baseline });
+  const visible = body.replace(/<details>[^]*?<\/details>/g, '');
+  assert.match(visible, /Change \(pp\)/);
+  assert.equal(visible.match(/^\| size/gm).length, 10);
+  assert.doesNotMatch(visible, /size3|interactionMs/);
+  assert.match(body, /View all stress results \(18\)/);
+  assert.match(body, /size0 · interactionMs/);
+  assert.match(visible, /size8.*-8.00%[^]*size7/);
+  assert.match(visible, /9 scenarios · 9 passed/);
+});
+
+test('errors and explicit regressions take precedence, with hidden alerts counted', () => {
+  const data = pair({
+    good: { median: { drawMs: 1 } },
+    slow: { median: { interactionMs: 90, drawMs: 140 }, regressions: ['drawMs'] },
+    large: { error: 'OOM' }, late: { error: 'timeout' },
+  });
+  const body = renderReport({ performance: data, performanceLimit: 1, stress: data, stressLimit: 3 });
+  const visible = body.replace(/<details>[^]*?<\/details>/g, '');
+  assert.match(visible, /2 more flagged rows/);
+  assert.match(visible, /OOM[^]*Timeout[^]*slow · drawMs .*🔴 Regression/);
+  assert.doesNotMatch(visible, /good ·/);
+});
+
+test('zero baseline, missing metrics, unchanged filter and limits', () => {
+  const performance = pair({ same: { median: { drawMs: 0 } }, next: { median: { drawMs: 2 } }, missing: {} }, 0);
+  const body = showUnchanged => renderReport({ performance, showUnchanged }).split('<details>')[0];
+  assert.doesNotMatch(body(false), /same ·|NaN|Infinity/);
+  assert.match(body(true), /same ·/);
+  assert.match(body(false), /No matching metrics/);
+  assert.throws(() => renderReport({ performance, stressLimit: 0 }), /positive integer/);
+});
+
+test('oversized reports retain the summary and links without dangling details', async () => {
+  const { summaryOnly } = await import('./markdown.mjs');
+  const stress = pair(Object.fromEntries(Array.from({ length: 1500 }, (_, load) =>
+    ['scenario-' + load, { load, median: { drawMs: 98 } }])));
+  const body = renderReport({ suites: [{ name: 'UI', current, groups }], stress, runUrl: 'run' });
+  assert.ok(body.length > 65536);
+  const short = summaryOnly(body);
+  assert.ok(short.length < 65536);
+  assert.doesNotMatch(short, /details>|scenario-1494/);
+  assert.match(short, /1500 passed[^]*scenario-1499[^]*Workflow Summary/);
 });

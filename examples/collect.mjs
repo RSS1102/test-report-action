@@ -3,7 +3,8 @@ import { run } from 'node:test';
 import { readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { cpus } from 'node:os';
-import { renderReport } from '../report.mjs';
+import { pathToFileURL } from 'node:url';
+const { renderReport } = await import(pathToFileURL(process.cwd() + '/report.mjs'));
 
 const dir = process.argv[2] || 'results';
 mkdirSync(dir, { recursive: true });
@@ -31,12 +32,12 @@ for await (const { type, data } of run({ files, coverage: true })) {
   save('coverage', summary);
 }
 
-for (const [suite, size] of [['performance', 24], ['stress', 1000]]) {
+function measure(size) {
   const row = { lines: { covered: 75, total: 100 } };
   const current = { total: row };
   for (let i = 0; i < size; i++) current['src/component-' + i + '/index.js'] = row;
   const render = () => renderReport({ current, groups: { src: 'Components' } });
-  const iterations = size === 24 ? 100 : 5;
+  const iterations = Math.max(2, Math.ceil(2400 / size));
   const batch = () => {
     const start = performance.now();
     for (let i = 0; i < iterations; i++) render();
@@ -44,6 +45,14 @@ for (const [suite, size] of [['performance', 24], ['stress', 1000]]) {
   };
   batch();
   const samples = Array.from({ length: 9 }, batch).sort((a, b) => a - b);
-  const profile = { suite, size, iterations, samples: samples.length, node: process.version, cpu: cpus()[0].model };
-  save(suite, { profile, scenarios: { [size + ' components']: { median: { renderMs: samples[4] } } } });
+  return { load: size, median: { renderMs: samples[4] } };
+}
+
+for (const [suite, sizes] of [
+  ['performance', [8, 16, 24, 48, 96, 192]],
+  ['stress', [250, 500, 1000, 2000, 4000, 8000]],
+]) {
+  const profile = { suite, sizes, samples: 9, node: process.version, cpu: cpus()[0].model };
+  const scenarios = Object.fromEntries(sizes.map(size => [size + ' components', measure(size)]));
+  save(suite, { profile, scenarios });
 }

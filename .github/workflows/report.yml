@@ -25,7 +25,7 @@ jobs:
           node-version: '24'
       - name: Collect baseline
         working-directory: baseline
-        run: node examples/collect.mjs ../results/base
+        run: node ../examples/collect.mjs ../results/base
       - name: Collect current
         run: node examples/collect.mjs results/current
       - name: Pair benchmark profiles

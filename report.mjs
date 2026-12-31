@@ -1,14 +1,11 @@
 import { testCounts } from './data.mjs';
-import { isDeepStrictEqual } from 'node:util';
+import { benchmarkSection } from './benchmarks.mjs';
+import { text, table, details } from './markdown.mjs';
 
 const metrics = ['lines', 'branches', 'functions', 'statements'];
 const defaultMetrics = Object.fromEntries(
   ['firstDrawMs', 'drawMs', 'interactionMs'].map(key => [key, { unit: 'ms', direction: 'lower' }]),
 );
-
-function text(value) {
-  return String(value).replace(/[\r\n]+/g, ' ').replace(/[&<>|`*_\[\]@\\]/g, c => `&#${c.charCodeAt(0)};`);
-}
 
 function components(summary, group) {
   const totals = new Map();
@@ -31,14 +28,14 @@ function rate(count) {
   return count?.total > 0 ? count.covered * 100 / count.total : null;
 }
 
-function compare(label, before, after, metric) {
-  const unit = metric ? ' ' + text(metric.unit) : '%';
-  const digits = metric && Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)) < 1 ? 4 : 2;
+function compare(label, before, after) {
+  const unit = '%';
+  const digits = 2;
   const format = value => value == null ? '—' : value.toFixed(digits) + unit;
   let difference = '—';
   if (before != null && after != null) {
     const delta = Number((Number(after.toFixed(digits)) - Number(before.toFixed(digits))).toFixed(digits));
-    const improved = metric?.direction === 'lower' ? delta < 0 : delta > 0;
+    const improved = delta > 0;
     const dot = improved ? '🟢' : '🔴';
     difference = delta === 0 ? delta.toFixed(digits) : `${dot} ${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`;
   }
@@ -51,57 +48,6 @@ function progress(value, assets) {
   const y = value >= 90 ? 20 : value >= 70 ? 10 : 0;
   const x = (100 - value).toFixed(2);
   return `<img src="${assets}/progress.svg#svgView(viewBox(${x},${y},100,10))" width="100" height="10" alt="">`;
-}
-
-function table(label, base, rows, withProgress = false) {
-  const first = withProgress ? `${label} | Progress` : label;
-  const align = withProgress ? ':--- | :---' : ':---';
-  return [`| ${first} | ${base} | Current | Change |`, `| ${align} | ---: | ---: | ---: |`, ...rows].join('\n');
-}
-
-function details(title, rows) {
-  return `<details>\n<summary>${title}</summary>\n\n${rows}\n\n</details>`;
-}
-
-function performanceSection(title, { baseline, current }, definitions, alerts) {
-  if (!current?.scenarios) throw new Error('Missing performance.current.scenarios');
-  const comparable = current.profile && Object.keys(current.profile).length > 0
-    && isDeepStrictEqual(baseline?.profile, current.profile);
-  const rows = [];
-  let failed = 0;
-  let regressed = 0;
-  for (const [id, result] of Object.entries(current.scenarios)) {
-    const previous = comparable ? baseline.scenarios?.[id]?.median : null;
-    if (result.error) {
-      failed++;
-      alerts.push(`❌ ${title} · ${text(id)} failed`);
-      rows.push(`| ${text(id)} | — | ❌ Failed | — |`);
-      continue;
-    }
-    if (result.regressions?.length) {
-      regressed++;
-      alerts.push(`⚠️ ${title} · ${text(id)} · regression in ${result.regressions.map(text).join(', ')}`);
-    }
-    const start = rows.length;
-    for (const [key, metric] of Object.entries(definitions)) {
-      if (!['higher', 'lower'].includes(metric.direction) || !metric.unit) throw new Error('Invalid metric definition');
-      const value = result.median?.[key];
-      if (!Number.isFinite(value)) continue;
-      const before = Number.isFinite(previous?.[key]) ? previous[key] : null;
-      rows.push(compare(`${text(id)} · ${text(key)}`, before, value, metric));
-    }
-    if (rows.length === start) {
-      rows.push(`| ${text(id)} | — | No matching metrics | — |`);
-      alerts.push(`⚠️ ${title} · ${text(id)} has no matching metrics`);
-    }
-  }
-  if (!rows.length) throw new Error('No matching performance metrics');
-  const note = comparable ? '' : 'No matching baseline profile.\n\n';
-  const count = Object.keys(current.scenarios).length;
-  const summary = [count + (count === 1 ? ' scenario' : ' scenarios'),
-    failed && failed + ' failed', regressed && regressed + ' regressed',
-    !comparable && 'no matching baseline'].filter(Boolean).join(' · ');
-  return details(`${title} · ${summary}`, note + table('Scenario · median', 'Baseline', rows));
 }
 
 function coverageSection({ current, baseline, groups = {} }, base, assets) {
@@ -136,6 +82,7 @@ function testSummary(t) {
 
 export function renderReport({
   current, baseline, tests, base = 'Baseline', groups = {}, assets, performance, stress,
+  performanceLimit = 5, stressLimit = 5, showUnchanged = false,
   definitions = defaultMetrics, runUrl, downloadUrl, suites = [],
 }) {
   if (!current && !tests && !performance && !stress && !suites.length) throw new Error('No report inputs');
@@ -146,7 +93,7 @@ export function renderReport({
     sections.push(`${counts.error ? '❌' : '✅'} ${testSummary(counts)}`);
     if (counts.error) alerts.push('❌ Test run failed');
   }
-  if (current) sections.push(coverageSection({ current, baseline, groups }, base, assets));
+  if (current) sections.push('### 🧪 Coverage', coverageSection({ current, baseline, groups }, base, assets));
   if (suites.length) {
     const rows = ['| Suite | Passed | Failed | Skipped | Lines | Branches |', '| :--- | ---: | ---: | ---: | ---: | ---: |'];
     const breakdown = [];
@@ -168,9 +115,12 @@ export function renderReport({
     }
     sections.push(rows.join('\n'), ...breakdown);
   }
-  if (current || suites.some(s => s.current)) sections.push('_Coverage change in percentage points (pp)._');
-  if (performance) sections.push(performanceSection('⏱️ Performance', performance, definitions, alerts));
-  if (stress) sections.push(performanceSection('🔥 Stress tests', stress, definitions, alerts));
+  for (const [data, stressMode, limit] of [[performance, false, performanceLimit], [stress, true, stressLimit]]) {
+    if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Expected a positive integer row limit');
+    if (data) sections.push(benchmarkSection({
+      data, stress: stressMode, limit, definitions, showUnchanged, base: text(base),
+    }));
+  }
   if (alerts.length) sections.unshift(alerts.map(a => '- ' + a).join('\n'));
   sections.unshift('## 📊 Test Report');
   sections.push([
