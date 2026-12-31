@@ -1,0 +1,6 @@
+{
+  "firstDrawMs": { "unit": "ms", "direction": "lower" },
+  "drawMs": { "unit": "ms", "direction": "lower" },
+  "interactionMs": { "unit": "ms", "direction": "lower" },
+  "fps": { "unit": "fps", "direction": "higher" }
+}

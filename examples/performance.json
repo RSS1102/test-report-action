@@ -1,0 +1,10 @@
+{
+  "baseline": {
+    "profile": { "browser": "demo", "samples": 5, "suite": "representative" },
+    "scenarios": { "line-10000": { "median": { "firstDrawMs": 120, "drawMs": 80, "interactionMs": 26, "fps": 50 } } }
+  },
+  "current": {
+    "profile": { "browser": "demo", "samples": 5, "suite": "representative" },
+    "scenarios": { "line-10000": { "median": { "firstDrawMs": 108, "drawMs": 71, "interactionMs": 29, "fps": 57 } } }
+  }
+}
