@@ -1,0 +1,71 @@
+name: Combined PR report
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: report-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    outputs:
+      download: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Collect baseline
+        working-directory: baseline
+        run: node examples/collect.mjs ../results/base
+      - name: Collect current
+        run: node examples/collect.mjs results/current
+      - name: Pair benchmark profiles
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          for (const suite of ['performance', 'stress']) {
+            const read = name => JSON.parse(readFileSync('results/' + name + '/' + suite + '.json'));
+            writeFileSync('results/' + suite + '.json', JSON.stringify({
+              current: read('current'), baseline: read('base'),
+            }));
+          }
+          JS
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          name: measurements
+          path: results
+          if-no-files-found: error
+
+  publish:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: measurements
+          path: results
+      - uses: RSS1102/test-report-action@a3951a8766eac627031154b1b471cfc18270dea6
+        with:
+          tests: results/current/tests.json
+          coverage: results/current/coverage.json
+          baseline: results/base/coverage.json
+          groups: '{"src":"Action modules"}'
+          performance: results/performance.json
+          stress: results/stress.json
+          metrics: '{"renderMs":{"unit":"ms","direction":"lower"}}'
+          download: ${{ needs.collect.outputs.download }}
+          comment: 'true'
+          token: ${{ github.token }}
