@@ -82,6 +82,7 @@ function testSummary(t) {
 
 export function renderReport({
   current, baseline, tests, base = 'Baseline', groups = {}, assets, performance, stress,
+  thresholdPercent, thresholdAbsolute,
   performanceLimit = 5, stressLimit = 5, showUnchanged = false,
   definitions = defaultMetrics, runUrl, downloadUrl, suites = [],
 }) {
@@ -118,7 +119,7 @@ export function renderReport({
   for (const [data, stressMode, limit] of [[performance, false, performanceLimit], [stress, true, stressLimit]]) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Expected a positive integer row limit');
     if (data) sections.push(benchmarkSection({
-      data, stress: stressMode, limit, definitions, showUnchanged, base: text(base),
+      data, thresholdPercent, thresholdAbsolute, stress: stressMode, limit, definitions, showUnchanged, base: text(base),
     }));
   }
   if (alerts.length) sections.unshift(alerts.map(a => '- ' + a).join('\n'));

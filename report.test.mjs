@@ -49,7 +49,7 @@ test('elapsed time uses the opposite direction and requires a matching profile',
   const compare = cpu => renderReport({ groups, tests, current, baseline, performance: {
     baseline: sample('a', 12), current: sample(cpu, 10),
   } });
-  assert.match(compare('a'), /12.00 ms \| 10.00 ms \| 🟢 -16.67%/);
+  assert.match(compare('a'), /12.00 ms \| 10.00 ms \| ⚪ -16.67%/);
   assert.match(compare('a'), /❌ Timeout/);
   assert.match(compare('b'), /No matching baseline profile/);
   assert.doesNotMatch(compare('b'), /12.00 ms/);
@@ -100,7 +100,7 @@ test('a standalone benchmark can include throughput and durations', () => {
 test('sub-millisecond timing changes agree with the displayed values', () => {
   const run = value => ({ profile: { cpu: 'a' }, scenarios: { chart: { median: { drawMs: value } } } });
   const body = renderReport({ performance: { baseline: run(0.034), current: run(0.026) } });
-  assert.ok(body.includes('0.0340 ms | 0.0260 ms | 🟢 -23.53%'));
+  assert.ok(body.includes('0.0340 ms | 0.0260 ms | ⚪ -23.53%'));
 });
 
 function pair(scenarios, value = 100) {
@@ -115,7 +115,7 @@ function pair(scenarios, value = 100) {
 test('both summaries are bounded and keep complete details', () => {
   const data = pair(Object.fromEntries(Array.from({ length: 9 }, (_, i) =>
     ['size' + i, { load: i, median: { drawMs: 100 - i, interactionMs: 100 } }])));
-  const body = renderReport({ performance: data, stress: data, current, baseline });
+  const body = renderReport({ performance: data, stress: data, current, baseline, thresholdPercent: 0, thresholdAbsolute: 0 });
   const visible = body.replace(/<details>[^]*?<\/details>/g, '');
   assert.match(visible, /Change \(pp\)/);
   assert.equal(visible.match(/^\| size/gm).length, 10);
@@ -123,7 +123,7 @@ test('both summaries are bounded and keep complete details', () => {
   assert.match(body, /View all stress results \(18\)/);
   assert.match(body, /size0 · interactionMs/);
   assert.match(visible, /size8.*-8.00%[^]*size7/);
-  assert.match(visible, /9 scenarios · 9 passed/);
+  assert.match(visible, /9 scenarios · 8 improved · 1 stable/);
 });
 
 test('errors and explicit regressions take precedence, with hidden alerts counted', () => {
@@ -135,7 +135,7 @@ test('errors and explicit regressions take precedence, with hidden alerts counte
   const body = renderReport({ performance: data, performanceLimit: 1, stress: data, stressLimit: 3 });
   const visible = body.replace(/<details>[^]*?<\/details>/g, '');
   assert.match(visible, /2 more flagged rows/);
-  assert.match(visible, /OOM[^]*Timeout[^]*slow · drawMs .*🔴 \+40\.00% ⚠️ regression in drawMs/);
+  assert.match(visible, /OOM[^]*Timeout[^]*slow · drawMs .*🔴 \+40\.00% Regression/);
   assert.doesNotMatch(visible, /good ·/);
 });
 
@@ -151,13 +151,13 @@ test('zero baseline, missing metrics, unchanged filter and limits', () => {
 test('oversized reports retain the summary and links without dangling details', async () => {
   const { summaryOnly } = await import('./markdown.mjs');
   const stress = pair(Object.fromEntries(Array.from({ length: 1500 }, (_, load) =>
-    ['scenario-' + load, { load, median: { drawMs: 98 } }])));
+    ['scenario-' + load, { load, median: { drawMs: 70 } }])));
   const body = renderReport({ suites: [{ name: 'UI', current, groups }], stress, runUrl: 'run' });
   assert.ok(body.length > 65536);
   const short = summaryOnly(body);
   assert.ok(short.length < 65536);
   assert.doesNotMatch(short, /details>|scenario-1494/);
-  assert.match(short, /1500 passed[^]*scenario-1499[^]*Workflow Summary/);
+  assert.match(short, /1500 improved[^]*scenario-1499[^]*Workflow Summary/);
 });
 
 test('stress uses one change column for percentages, missing baselines and errors', () => {
@@ -168,13 +168,68 @@ test('stress uses one change column for percentages, missing baselines and error
     late: { error: 'timeout' },
   });
   delete stress.baseline.scenarios.fresh;
-  const body = renderReport({ stress });
+  const body = renderReport({ stress, showUnchanged: true });
   assert.doesNotMatch(body, /Status|✅ Pass/);
   for (const section of body.split('<details>')) {
     assert.ok(section.includes('| Scenario · median | Baseline | Current | Change |'));
     assert.ok(section.includes('| faster · drawMs | 100.00 ms | 75.00 ms | 🟢 -25.00% |'));
-    assert.ok(section.includes('| slower · drawMs | 100.00 ms | 110.00 ms | 🔴 +10.00% |'));
+    assert.ok(section.includes('| slower · drawMs | 100.00 ms | 110.00 ms | ⚪ +10.00% |'));
     assert.ok(section.includes('| fresh · drawMs | — | 50.00 ms | — |'));
     assert.ok(section.includes('| late | — | — | ❌ Timeout |'));
   }
+});
+
+test('stable reports fold both tables, including equality at either boundary', () => {
+  const data = pair({
+    equalRatio: { median: { drawMs: 85 } },
+    notConfirmed: { median: { drawMs: 150 } },
+    equalDelta: { median: { drawMs: 5 } },
+  });
+  data.baseline.scenarios.equalDelta.median.drawMs = 10;
+  const body = renderReport({ performance: data, stress: data });
+  const summary = body.replace(/<details>[^]*?<\/details>/g, '');
+  assert.equal(summary.match(/No significant changes/g).length, 2);
+  assert.doesNotMatch(summary, /\||🔴|🟢/);
+  assert.match(body, /⚪ -50.00%/);
+  assert.match(body, /⚪ \+50.00%/);
+});
+
+test('prioritize confirmed regressions and ignore large percentages on small values', () => {
+  const data = pair({
+    fast: { median: { drawMs: 1, interactionMs: 70 } },
+    slow: { median: { drawMs: 125, interactionMs: 40 }, regressions: ['drawMs'] },
+    late: { error: 'timeout' },
+  });
+  data.baseline.scenarios.fast.median.drawMs = 2;
+  const body = renderReport({ performance: data, stress: data });
+  const visible = body.replace(/<details>[^]*?<\/details>/g, '');
+  assert.equal(visible.match(/late .*Timeout[^]*?slow · drawMs .*🔴[^]*?fast · interactionMs .*🟢/g).length, 2);
+  assert.doesNotMatch(visible, /fast · drawMs|slow · interactionMs/);
+  assert.match(body, /⚪ -50.00%/);
+});
+
+test('explicit thresholds override collector defaults and invalid values fail', () => {
+  const performance = { ...pair({ x: { median: { drawMs: 90 } } }), threshold: { ratio: 0.05, milliseconds: 2 } };
+  assert.match(renderReport({ performance }), /🟢 -10.00%/);
+  assert.match(renderReport({ performance, thresholdPercent: 10 }), /⚪ -10.00%/);
+  assert.match(renderReport({ performance, thresholdAbsolute: 10 }), /⚪ -10.00%/);
+  for (const value of [-1, NaN, Infinity]) {
+    assert.throws(() => renderReport({ performance, thresholdPercent: value }), /thresholds/);
+    assert.throws(() => renderReport({ performance, thresholdAbsolute: value }), /thresholds/);
+  }
+  delete performance.baseline;
+  assert.doesNotMatch(renderReport({ performance }), /No significant changes|🟢|🔴/);
+});
+
+test('confirmation also requires both thresholds, correct direction and matching profiles', () => {
+  const performance = pair({
+    exact: { median: { drawMs: 115 }, regressions: ['drawMs'] },
+    absolute: { median: { drawMs: 15 }, regressions: ['drawMs'] },
+  });
+  performance.baseline.scenarios.absolute.median.drawMs = 10;
+  assert.doesNotMatch(renderReport({ performance }), /🔴/);
+  performance.current.scenarios.exact.median.drawMs = 116;
+  assert.match(renderReport({ performance }), /🔴 \+16.00% Regression/);
+  performance.current.profile = { cpu: 'other' };
+  assert.doesNotMatch(renderReport({ performance }), /🔴|🟢|No significant changes/);
 });

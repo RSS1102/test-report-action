@@ -23,8 +23,12 @@ inputs:
   stress-limit:
     description: Maximum visible stress scenarios
     default: '5'
+  threshold-percent:
+    description: Relative change must exceed this percentage (default 15)
+  threshold-absolute:
+    description: Absolute change must exceed this value in metric units (default 5)
   show-unchanged:
-    description: Include unchanged benchmarks in summaries
+    description: Include stable benchmarks in summaries
     default: 'false'
   metrics:
     description: JSON benchmark metric definitions with unit and direction

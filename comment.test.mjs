@@ -38,6 +38,7 @@ test('runner writes the same Markdown to summary and step output', async t => {
   const output = join(dir, 'output');
   execFileSync(process.execPath, ['index.mjs'], { env: {
     GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output,
+    'INPUT_THRESHOLD-PERCENT': '10', 'INPUT_THRESHOLD-ABSOLUTE': '6',
     INPUT_PERFORMANCE: 'examples/performance.json', INPUT_METRICS: readFileSync('examples/metrics.json', 'utf8'),
   } });
   const body = readFileSync(summary, 'utf8');

@@ -1,13 +1,13 @@
 # Test Report Action
 
-[v0.1.0](https://github.com/RSS1102/test-report-action/releases/tag/v0.1.0) · [查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
+[v0.1.1](https://github.com/RSS1102/test-report-action/releases/tag/v0.1.1) · [查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
 
 把测试结果、覆盖率、性能和压测汇总到一条 PR 评论中。后续提交自动更新同一条评论，也可以只生成 GitHub Actions 工作流摘要。
 
 | 报告 | 默认展示 | 折叠明细 |
 | --- | --- | --- |
 | Coverage | 行、分支、函数、语句覆盖率及变化百分点 | 各组件的行覆盖率和 SVG 进度条 |
-| Performance | 最多 5 项指标，优先展示失败和确认回退 | 所有场景的中位数及变化率 |
+| Performance | 最多 5 个场景，优先展示失败和确认回退 | 所有场景的中位数及变化率 |
 | Stress tests | 最多 5 个场景，Change 列显示变化率或异常 | 各档负载的全部指标 |
 
 Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准备基线并上传结果。可按需选用任一报告。上方示例测量的是 Action 生成报告的耗时。
@@ -17,7 +17,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 在测试任务下载结果后调用。以下示例假设工作区已有 Istanbul 的 `json-summary` 产物。只生成摘要及 `steps.report.outputs.body` 时无需写权限。
 
 ```yaml
-- uses: RSS1102/test-report-action@v0.1.0
+- uses: RSS1102/test-report-action@v0.1.1
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -29,7 +29,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
       }
 ```
 
-示例固定使用 `v0.1.0`。如需跟随 0.x 系列更新，可使用 `RSS1102/test-report-action@v0`。0.x 系列的输入和展示可能调整。有写权限的工作流建议固定到已审核的完整提交 SHA。
+示例固定使用 `v0.1.1`。如需跟随 0.x 系列更新，可使用 `RSS1102/test-report-action@v0`。0.x 系列的输入和展示可能调整。有写权限的工作流建议固定到已审核的完整提交 SHA。
 
 远程调用时默认从 Action 的仓库和引用生成图片地址。私有仓库可用 `assets: off` 保留文字表格。若使用子目录发布，显式指定包含 `progress.svg` 的公开 HTTPS 目录。
 
@@ -39,7 +39,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 
 ```yaml
 - name: Render test report
-  uses: RSS1102/test-report-action@v0.1.0
+  uses: RSS1102/test-report-action@v0.1.1
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -63,7 +63,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 将各任务的 JSON 下载到同一工作区。调用一次 Action，按套件汇总测试结果，覆盖率、性能与压测共享一条评论。配置示例中的文件路径对应调用方下载后的目录。
 
 ```yaml
-- uses: RSS1102/test-report-action@v0.1.0
+- uses: RSS1102/test-report-action@v0.1.1
   with:
     suites: |
       [
@@ -88,7 +88,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 - `baseline` 缺失时只展示当前值。`base` 默认使用 PR 目标分支名。覆盖率差值以百分点表示。
 - `groups` 是 JSON 对象，每个目录下按一级子目录及直属文件汇总行覆盖率，使用命中总行数除以可执行总行数，兼容 Windows 和 POSIX 路径。未配置时只展示全局指标。建议使用能唯一定位的目录路径。进度条使用单张 SVG，90% 及以上为绿色，70% 至不足 90% 为黄色，其余为红色。
 - `performance` 接受 [样例 JSON](examples/performance.json)，包含 `current` 与可选的 `baseline`。每份结果都应提供 `profile` 和 `scenarios`，场景数据使用 `median`，失败时使用 `error`。两边非空的环境配置完全相同时才计算差值。调用方需要记录浏览器、CPU、样本数、数据集等影响可比性的条件。可直接将 TVision #30 的两份运行结果包装为该结构。
-- `metrics` 是 [JSON 对象](examples/metrics.json)，默认展示首次绘制、绘制、交互耗时。每个指标指定单位及改善方向，`lower` 表示越低越好，`higher` 表示越高越好。变化率以显示值为准，基线为零或不可比时显示 —。颜色只表示变化方向，不作统计显著性或性能回退判定。
+- `metrics` 是 [JSON 对象](examples/metrics.json)，默认展示首次绘制、绘制、交互耗时。每个指标指定单位及改善方向，`lower` 表示越低越好，`higher` 表示越高越好。变化率以显示值为准，基线为零或不可比时显示 —。阈值判断使用未舍入的中位数。
 
 `stress` 和 `performance` 使用相同的数据格式。性能采集器可通过场景的 `regressions` 字符串数组传入已确认回退的指标名。报告仅展示结果，测试失败和回退的合并门禁由采集任务负责。
 
@@ -100,11 +100,23 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 performance-limit: 5
 stress-limit: 5
 show-unchanged: false
+threshold-percent: 15
+threshold-absolute: 5
 ```
 
-两个上限均为正整数。性能按指标展示，失败和采集器确认的回退优先，其次按改善幅度排序。场景有多项指标时只计一次，方向不一致时标为 mixed。压测按场景展示，优先显示失败与回退，再按可选数值字段 `load` 从大到小排列，同负载保持输入顺序。建议在同一组使用相同的负载单位。压测摘要取回退指标或首个匹配指标，与性能表共用 `Change` 列。正常时展示变化率，确认回退时附加警告，出错时显示异常类型。表上方的 passed 统计完成且无已报告回退的场景。超时与内存不足通过 `error` 中的 timeout、timed out、OOM 或 out of memory 识别。
+两个行数上限均为正整数。性能与压测共用以下规则，每个场景优先显示一个指标，默认只列出失败、确认回退和明显改善，按此顺序排列。全部稳定时只显示 `No significant changes`，展开明细仍可查看所有变化率。
 
-默认隐藏显示值相同的普通行，异常超出上限时提示剩余行数。评论过长会省略折叠明细，完整结果可在工作流摘要中查看。超大报告也会精简步骤输出和工作流摘要，建议始终上传原始数据并传入 `download`。
+| Change | 判定 |
+| --- | --- |
+| ❌ Timeout / OOM / Failed | 场景返回 `error` |
+| 🔴 Regression | 变差幅度同时超过两个阈值，且采集器已复测并在 `regressions` 中确认该指标 |
+| 🟢 Improved | 改善幅度同时超过两个阈值 |
+| ⚪ Stable | 其余可比结果，含未确认的变慢。设置 `show-unchanged: true` 可加入摘要 |
+| — | 缺少可比基线或基线为零 |
+
+默认相对阈值为 15%，绝对阈值为 5 个指标单位（耗时为 5 ms）。恰好等于阈值不算超过。两个输入均可设为非负数。未指定时，优先采用采集器结果顶层的 `threshold.ratio`（如 0.15）与 `threshold.milliseconds`，再使用默认值。非毫秒指标应按自身单位设置绝对阈值。Action 不执行复测，采集器需提供确认结果。覆盖率仍按百分点比较。
+
+异常超出上限时提示剩余行数。评论过长会省略折叠明细，完整结果可在工作流摘要中查看。超大报告也会精简步骤输出和工作流摘要，建议始终上传原始数据并传入 `download`。
 
 ## 离线运行
 

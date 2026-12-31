@@ -25,14 +25,14 @@ test('one report combines packages, Playwright, benchmark and stress failures', 
       { name: 'E2E', tests: { stats: { expected: 6, flaky: 1, skipped: 1, unexpected: 2 } } },
       loadSuite({ name: 'Client', tests: 'nonexistent.json' }),
     ],
-    performance: { current: sample },
+    performance: { current: sample, baseline: { profile: sample.profile, scenarios: { render: { median: { drawMs: 5 } } } } },
     stress: { current: { scenarios: { large: { error: 'timeout' } } } },
   });
   assert.equal(report.match(/^## /gm).length, 1);
   assert.match(report, /E2E \| 7 \| 2 \| 1/);
   assert.match(report, /Client · incomplete results/);
   assert.match(report, /🔥 Stress tests\s+1 scenario · 1 timeout/);
-  assert.match(report, /regression in drawMs/);
+  assert.match(report, /drawMs .*🔴 .* Regression/);
   assert.ok(report.indexOf('E2E failed') < report.indexOf('| Suite'));
 });
 

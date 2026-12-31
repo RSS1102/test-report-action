@@ -29,6 +29,8 @@ const runUrl = env.GITHUB_RUN_ID && `${env.GITHUB_SERVER_URL}/${repository}/acti
 const report = renderReport({
   current: coverage(read(input('coverage'))),
   suites: JSON.parse(input('suites') || '[]').map(loadSuite),
+  thresholdPercent: input('threshold-percent') ? Number(input('threshold-percent')) : undefined,
+  thresholdAbsolute: input('threshold-absolute') ? Number(input('threshold-absolute')) : undefined,
   performanceLimit: Number(input('performance-limit') || 5),
   stressLimit: Number(input('stress-limit') || 5),
   showUnchanged: input('show-unchanged') === 'true',
