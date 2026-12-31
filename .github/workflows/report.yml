@@ -57,7 +57,7 @@ jobs:
         with:
           name: measurements
           path: results
-      - uses: RSS1102/test-report-action@a4b9308ee45e82de4891f4916ab124a9e68467f4
+      - uses: RSS1102/test-report-action@5861a40276a37f33efc8d04817e50e557a5c0f8a
         with:
           tests: results/current/tests.json
           coverage: results/current/coverage.json
