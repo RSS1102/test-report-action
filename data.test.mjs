@@ -31,7 +31,7 @@ test('one report combines packages, Playwright, benchmark and stress failures', 
   assert.equal(report.match(/^## /gm).length, 1);
   assert.match(report, /E2E \| 7 \| 2 \| 1/);
   assert.match(report, /Client · incomplete results/);
-  assert.match(report, /🔥 Stress tests · 1 scenario · 1 failed/);
+  assert.match(report, /🔥 Stress tests\s+1 scenario · 1 timeout/);
   assert.match(report, /regression in drawMs/);
   assert.ok(report.indexOf('E2E failed') < report.indexOf('| Suite'));
 });
