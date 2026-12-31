@@ -1,0 +1,41 @@
+name: Test Report
+description: Compare Istanbul coverage by directory and benchmark medians by scenario.
+inputs:
+  suites:
+    description: JSON array of named suites with tests, coverage, baseline and groups
+    default: '[]'
+  stress:
+    description: Stress benchmark JSON in the same format as performance
+  coverage:
+    description: Istanbul coverage-summary.json or coverage-final.json
+  baseline:
+    description: Optional baseline coverage-summary.json
+  tests:
+    description: Vitest JSON, Playwright JSON or a passed/files summary
+  groups:
+    description: JSON object mapping parent directories to section titles
+    default: '{}'
+  performance:
+    description: Benchmark JSON containing current and optional baseline profiles and scenarios
+  metrics:
+    description: JSON benchmark metric definitions with unit and direction
+  base:
+    description: Coverage baseline label (defaults to PR target)
+  assets:
+    description: Public HTTPS directory with progress.svg, or off to disable bars
+  download:
+    description: HTTPS artifact URL
+  comment:
+    description: Update a sticky comment on same-repository pull requests
+    default: 'false'
+  marker:
+    description: Unique comment identifier per report
+    default: test-report
+  token:
+    description: GitHub token required only for comments
+outputs:
+  body:
+    description: Rendered GitHub Markdown
+runs:
+  using: node24
+  main: index.mjs
