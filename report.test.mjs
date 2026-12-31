@@ -30,7 +30,7 @@ test('aggregates by line counts and preserves added and removed components', () 
   assert.ok(body.includes('| legend | — | 100.00% | — |'));
   assert.match(body, /Chart Components \(2\)/);
   assert.match(body, /Shared Components \(1\)/);
-  assert.match(body, /Full Coverage Report\]\(run\).*Download Report\]\(zip\)/);
+  assert.match(body, /Workflow Summary\]\(run\).*Download Report\]\(zip\)/);
   assert.doesNotMatch(body, /Performance/);
 });
 
@@ -95,4 +95,10 @@ test('a standalone benchmark can include throughput and durations', () => {
   });
   assert.match(body, /60.00 fps \| 🟢 \+10.00/);
   assert.doesNotMatch(body, /Coverage|Progress/);
+});
+
+test('sub-millisecond timing changes agree with the displayed values', () => {
+  const run = value => ({ profile: { cpu: 'a' }, scenarios: { chart: { median: { drawMs: value } } } });
+  const body = renderReport({ performance: { baseline: run(0.034), current: run(0.026) } });
+  assert.ok(body.includes('0.0340 ms | 0.0260 ms | 🟢 -0.0080'));
 });

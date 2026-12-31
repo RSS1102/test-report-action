@@ -18,7 +18,7 @@ for await (const { type, data } of run({ files, coverage: true })) {
   if (type !== 'test:coverage') continue;
   const summary = { total: {} };
   for (const file of data.summary.files) {
-    if (file.path.endsWith('.test.mjs')) continue;
+    if (file.path.endsWith('.test.mjs') || basename(file.path) === 'collect.mjs') continue;
     const row = summary['src/' + basename(file.path)] = {};
     for (const name of ['Line', 'Function', 'Branch']) {
       const key = name === 'Branch' ? 'branches' : name.toLowerCase() + 's';
