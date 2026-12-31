@@ -40,3 +40,17 @@ test('missing counts never turn into passes', () => {
   assert.throws(() => testCounts({ failed: 1 }));
   assert.throws(() => renderReport({}));
 });
+
+test('a failed suite keeps coverage and other suite results visible', () => {
+  const body = renderReport({
+    suites: [
+      { name: 'Core', status: 'failure', tests: { passed: 8, failed: 1 },
+        current: { total: { lines: { covered: 8, total: 10 } } } },
+      { name: 'Browser', tests: { stats: { expected: 4, flaky: 0, skipped: 0, unexpected: 0 } } },
+    ],
+  });
+  assert.match(body, /❌ Core failed/);
+  assert.ok(body.includes('| ❌ Core | 8 | 1 | 0 | 80.00% | — |'));
+  assert.ok(body.includes('| ✅ Browser | 4 | 0 | 0 | — | — |'));
+  assert.equal(body.match(/^## /gm).length, 1);
+});
