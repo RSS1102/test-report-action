@@ -45,7 +45,7 @@ export function benchmarkSection({ stress, data, definitions, limit, showUnchang
         /\boom\b|out of memory/i.test(result.error) ? '❌ OOM' : '❌ Failed';
       record(!result.error ? 'incomplete' : timeout ? 'timeout' : 'failed');
       const row = stress ? `| ${name} | — | — | ${status} |` : `| ${name} | — | ${status} | — |`;
-      all.push(`| ${name} | — | ${status} | — |`);
+      all.push(row);
       candidates.push({ row, priority: 0, load, gain: 0 });
       continue;
     }
@@ -70,9 +70,8 @@ export function benchmarkSection({ stress, data, definitions, limit, showUnchang
       all.push(row);
       if (stress && m !== primary) continue;
       if (!flagged && !showUnchanged && (stress ? unchanged : m.unchanged)) continue;
-      const status = flagged ? '🔴 Regression' : '✅ Pass';
       candidates.push({
-        row: stress ? `| ${label} | ${m.cells} | ${status} |` : row,
+        row,
         priority: flagged ? 1 : 2, load, gain: m.gain,
       });
     }
@@ -93,7 +92,7 @@ export function benchmarkSection({ stress, data, definitions, limit, showUnchang
     !comparable && 'No matching baseline profile.',
     hidden && `⚠️ ${hidden} more flagged rows in the full report.`,
     candidates.length && table('Scenario · median', base, candidates.slice(0, limit).map(item => item.row),
-      false, stress ? 'Status' : 'Change'),
+      false, 'Change'),
     details(`View all ${stress ? 'stress' : 'performance'} results (${all.length})`,
       table('Scenario · median', base, all, false, 'Change')),
   ].filter(Boolean).join('\n\n');

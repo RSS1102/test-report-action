@@ -135,7 +135,7 @@ test('errors and explicit regressions take precedence, with hidden alerts counte
   const body = renderReport({ performance: data, performanceLimit: 1, stress: data, stressLimit: 3 });
   const visible = body.replace(/<details>[^]*?<\/details>/g, '');
   assert.match(visible, /2 more flagged rows/);
-  assert.match(visible, /OOM[^]*Timeout[^]*slow · drawMs .*🔴 Regression/);
+  assert.match(visible, /OOM[^]*Timeout[^]*slow · drawMs .*🔴 \+40\.00% ⚠️ regression in drawMs/);
   assert.doesNotMatch(visible, /good ·/);
 });
 
@@ -158,4 +158,23 @@ test('oversized reports retain the summary and links without dangling details', 
   assert.ok(short.length < 65536);
   assert.doesNotMatch(short, /details>|scenario-1494/);
   assert.match(short, /1500 passed[^]*scenario-1499[^]*Workflow Summary/);
+});
+
+test('stress uses one change column for percentages, missing baselines and errors', () => {
+  const stress = pair({
+    faster: { median: { drawMs: 75 } },
+    slower: { median: { drawMs: 110 } },
+    fresh: { median: { drawMs: 50 } },
+    late: { error: 'timeout' },
+  });
+  delete stress.baseline.scenarios.fresh;
+  const body = renderReport({ stress });
+  assert.doesNotMatch(body, /Status|✅ Pass/);
+  for (const section of body.split('<details>')) {
+    assert.ok(section.includes('| Scenario · median | Baseline | Current | Change |'));
+    assert.ok(section.includes('| faster · drawMs | 100.00 ms | 75.00 ms | 🟢 -25.00% |'));
+    assert.ok(section.includes('| slower · drawMs | 100.00 ms | 110.00 ms | 🔴 +10.00% |'));
+    assert.ok(section.includes('| fresh · drawMs | — | 50.00 ms | — |'));
+    assert.ok(section.includes('| late | — | — | ❌ Timeout |'));
+  }
 });
