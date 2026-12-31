@@ -33,13 +33,14 @@ function rate(count) {
 
 function compare(label, before, after, metric) {
   const unit = metric ? ' ' + text(metric.unit) : '%';
-  const format = value => value == null ? '—' : value.toFixed(2) + unit;
+  const digits = metric && Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)) < 1 ? 4 : 2;
+  const format = value => value == null ? '—' : value.toFixed(digits) + unit;
   let difference = '—';
   if (before != null && after != null) {
-    const delta = Number((after - before).toFixed(2));
+    const delta = Number((Number(after.toFixed(digits)) - Number(before.toFixed(digits))).toFixed(digits));
     const improved = metric?.direction === 'lower' ? delta < 0 : delta > 0;
     const dot = improved ? '🟢' : '🔴';
-    difference = delta === 0 ? '0.00' : `${dot} ${delta > 0 ? '+' : ''}${delta.toFixed(2)}`;
+    difference = delta === 0 ? delta.toFixed(digits) : `${dot} ${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`;
   }
   return `| ${label} | ${format(before)} | ${format(after)} | ${difference} |`;
 }
@@ -173,7 +174,7 @@ export function renderReport({
   if (alerts.length) sections.unshift(alerts.map(a => '- ' + a).join('\n'));
   sections.unshift('## 📊 Test Report');
   sections.push([
-    runUrl && `[📄 Full Coverage Report](${runUrl})`,
+    runUrl && `[📄 Workflow Summary](${runUrl})`,
     downloadUrl && `[📦 Download Report](${downloadUrl})`,
   ].filter(Boolean).join(' · '));
   return sections.filter(Boolean).join('\n\n');
