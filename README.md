@@ -1,5 +1,7 @@
 # Test Report Action
 
+[查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
+
 从 [Tencent/tvision #124](https://github.com/Tencent/tvision/pull/124) 抽取的独立 GitHub Action。使用 Node.js 24，无需安装依赖。报告可单独展示覆盖率、性能，或将两者放在同一份 GitHub Actions 摘要及 PR 评论中。调用项目负责运行测试、采集性能、准备基线和上传附件。
 
 ## 快速接入
