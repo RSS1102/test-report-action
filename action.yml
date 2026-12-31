@@ -17,6 +17,15 @@ inputs:
     default: '{}'
   performance:
     description: Benchmark JSON containing current and optional baseline profiles and scenarios
+  performance-limit:
+    description: Maximum visible performance rows
+    default: '5'
+  stress-limit:
+    description: Maximum visible stress scenarios
+    default: '5'
+  show-unchanged:
+    description: Include unchanged benchmarks in summaries
+    default: 'false'
   metrics:
     description: JSON benchmark metric definitions with unit and direction
   base:

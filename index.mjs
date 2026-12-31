@@ -1,3 +1,4 @@
+import { summaryOnly } from './markdown.mjs';
 import { appendFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { renderReport } from './report.mjs';
@@ -25,9 +26,12 @@ const ref = env.GITHUB_ACTION_REF;
 const automatic = action && ref && env.GITHUB_SERVER_URL === 'https://github.com'
   ? `https://raw.githubusercontent.com/${action}/${ref}` : undefined;
 const runUrl = env.GITHUB_RUN_ID && `${env.GITHUB_SERVER_URL}/${repository}/actions/runs/${env.GITHUB_RUN_ID}`;
-const body = renderReport({
+const report = renderReport({
   current: coverage(read(input('coverage'))),
   suites: JSON.parse(input('suites') || '[]').map(loadSuite),
+  performanceLimit: Number(input('performance-limit') || 5),
+  stressLimit: Number(input('stress-limit') || 5),
+  showUnchanged: input('show-unchanged') === 'true',
   stress: read(input('stress')),
   baseline: coverage(optional(input('baseline'))),
   tests: read(input('tests')),
@@ -40,7 +44,9 @@ const body = renderReport({
   downloadUrl: url(input('download')),
 });
 
-if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, body + '\n');
+const body = Buffer.byteLength(report) > 480000 ? summaryOnly(report) : report;
+const summary = Buffer.byteLength(report) > 1000000 ? body : report;
+if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary + '\n');
 else console.log(body);
 if (env.GITHUB_OUTPUT) {
   const delimiter = randomUUID();
@@ -48,7 +54,7 @@ if (env.GITHUB_OUTPUT) {
 }
 if (input('comment') === 'true' && env.GITHUB_EVENT_NAME === 'pull_request') {
   await publish({
-    event, repository, body, api: env.GITHUB_API_URL,
+    event, repository, body: body.length > 65000 ? summaryOnly(body) : body, api: env.GITHUB_API_URL,
     token: input('token'), marker: input('marker') || 'test-report',
   });
 }
