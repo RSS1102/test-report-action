@@ -1,15 +1,23 @@
 # Test Report Action
 
-[查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
+[v0.1.0](https://github.com/RSS1102/test-report-action/releases/tag/v0.1.0) · [查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
 
-从 [Tencent/tvision #124](https://github.com/Tencent/tvision/pull/124) 抽取的独立 GitHub Action。使用 Node.js 24，无需安装依赖。报告可单独展示覆盖率、性能，或将两者放在同一份 GitHub Actions 摘要及 PR 评论中。调用项目负责运行测试、采集性能、准备基线和上传附件。
+把测试结果、覆盖率、性能和压测汇总到一条 PR 评论中。后续提交自动更新同一条评论，也可以只生成 GitHub Actions 工作流摘要。
+
+| 报告 | 默认展示 | 折叠明细 |
+| --- | --- | --- |
+| Coverage | 行、分支、函数、语句覆盖率及变化百分点 | 各组件的行覆盖率和 SVG 进度条 |
+| Performance | 最多 5 项指标，优先展示失败和确认回退 | 所有场景的中位数及变化率 |
+| Stress tests | 最多 5 个场景，Change 列显示变化率或异常 | 各档负载的全部指标 |
+
+Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准备基线并上传结果。可按需选用任一报告。上方示例测量的是 Action 生成报告的耗时。
 
 ## 快速接入
 
 在测试任务下载结果后调用。以下示例假设工作区已有 Istanbul 的 `json-summary` 产物。只生成摘要及 `steps.report.outputs.body` 时无需写权限。
 
 ```yaml
-- uses: RSS1102/test-report-action@main
+- uses: RSS1102/test-report-action@v0.1.0
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -21,15 +29,17 @@
       }
 ```
 
-试用可指定 `main`，正式接入请固定完整提交 SHA。远程调用时默认从 Action 的仓库和引用生成图片地址。私有仓库可用 `assets: off` 保留文字表格。若使用子目录发布，显式指定包含 `progress.svg` 的公开 HTTPS 目录。
+示例固定使用 `v0.1.0`。如需跟随 0.x 系列更新，可使用 `RSS1102/test-report-action@v0`。0.x 系列的输入和展示可能调整。有写权限的工作流建议固定到已审核的完整提交 SHA。
+
+远程调用时默认从 Action 的仓库和引用生成图片地址。私有仓库可用 `assets: off` 保留文字表格。若使用子目录发布，显式指定包含 `progress.svg` 的公开 HTTPS 目录。
 
 ## TVision 接入示例
 
-沿用 #124 的两个采集任务和下载步骤，若采用此处的自动评论，移除原有单独发布评论的步骤，避免重复发表。
+沿用 [Tencent/tvision #124](https://github.com/Tencent/tvision/pull/124) 的两个采集任务和下载步骤，若采用此处的自动评论，移除原有单独发布评论的步骤，避免重复发表。
 
 ```yaml
 - name: Render test report
-  uses: RSS1102/test-report-action@main
+  uses: RSS1102/test-report-action@v0.1.0
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -46,14 +56,14 @@
     marker: TVISION_PR_QUALITY
 ```
 
-发布评论时使用单独的报告任务，仅下载数据，调用固定版本的 Action，避免在有写权限的任务中执行 PR 分支代码。该任务需要 `pull-requests: write`。建议使用按 PR 编号分组的 `concurrency` 避免并发首次发布。只对同仓库的 `pull_request` 事件写评论，跳过 Dependabot、已关闭 PR 和过期提交。不同报告使用不同的 `marker`。默认值为 `test-report`。超过评论长度限制时保留摘要并报错。
+发布评论时使用单独的报告任务，仅下载数据，调用固定版本的 Action，避免在有写权限的任务中执行 PR 分支代码。该任务需要 `pull-requests: write`。建议使用按 PR 编号分组的 `concurrency` 避免并发首次发布。只对同仓库的 `pull_request` 事件写评论，跳过 Dependabot、已关闭 PR 和过期提交。不同报告使用不同的 `marker`。默认值为 `test-report`。超长报告优先保留摘要和报告链接。
 
 ## 多包、浏览器和压测
 
 将各任务的 JSON 下载到同一工作区。调用一次 Action，按套件汇总测试结果，覆盖率、性能与压测共享一条评论。配置示例中的文件路径对应调用方下载后的目录。
 
 ```yaml
-- uses: RSS1102/test-report-action@main
+- uses: RSS1102/test-report-action@v0.1.0
   with:
     suites: |
       [
