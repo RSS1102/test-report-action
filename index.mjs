@@ -27,6 +27,9 @@ const automatic = action && ref && env.GITHUB_SERVER_URL === 'https://github.com
   ? `https://raw.githubusercontent.com/${action}/${ref}` : undefined;
 const runUrl = env.GITHUB_RUN_ID && `${env.GITHUB_SERVER_URL}/${repository}/actions/runs/${env.GITHUB_RUN_ID}`;
 const report = renderReport({
+  coverageDescription: input('coverage-description'),
+  performanceDescription: input('performance-description'),
+  stressDescription: input('stress-description'),
   current: coverage(read(input('coverage'))),
   suites: JSON.parse(input('suites') || '[]').map(loadSuite),
   thresholdPercent: input('threshold-percent') ? Number(input('threshold-percent')) : undefined,

@@ -233,3 +233,60 @@ test('confirmation also requires both thresholds, correct direction and matching
   performance.current.profile = { cpu: 'other' };
   assert.doesNotMatch(renderReport({ performance }), /🔴|🟢|No significant changes/);
 });
+
+test('optional descriptions appear as quotes immediately under their own headings', () => {
+  const data = { current: { scenarios: { sample: { median: { firstDrawMs: 12 } } } } };
+  const report = { current, performance: data, stress: data };
+  const body = renderReport({
+    ...report, coverageDescription: '  覆盖率  ', performanceDescription: '首绘耗时', stressDescription: '大数据量',
+  });
+  assert.ok(body.includes('### 🧪 Coverage\n\n> 覆盖率\n\n'));
+  assert.ok(body.includes('### ⏱️ Performance\n\n> 首绘耗时\n\n'));
+  assert.ok(body.includes('### 🔥 Stress tests\n\n> 大数据量\n\n'));
+  assert.equal(body.replace(/^> .*\n\n/gm, ''), renderReport(report));
+});
+
+test('blank notes and absent sections stay hidden, and newlines cannot create sections', () => {
+  assert.equal(renderReport({ current, coverageDescription: ' \n ', stressDescription: 'unused' }), renderReport({ current }));
+  assert.ok(renderReport({ current, coverageDescription: '# title' }).includes('> &#35; title'));
+  const body = renderReport({ current, coverageDescription: '说明\r\n<details> @team' });
+  assert.ok(body.includes('> 说明 &#60;details&#62; &#64;team'));
+});
+
+test('all three description inputs preserve zero and false and stringify numbers', () => {
+  const data = { current: { scenarios: { sample: { median: { firstDrawMs: 12 } } } } };
+  const body = renderReport({
+    current, performance: data, stress: data,
+    coverageDescription: 0, performanceDescription: false, stressDescription: 12.5,
+  });
+  assert.deepEqual(body.match(/^> .+$/gm), ['> 0', '> false', '> 12.5']);
+});
+
+test('unsupported values are ignored without calling user-defined conversions', () => {
+  const invalid = { toString() { throw new Error('unexpected conversion'); } };
+  const original = renderReport({ current });
+  for (const value of [null, undefined, [], ['note'], invalid, {}, Symbol(), () => 'note']) {
+    assert.equal(renderReport({ current, coverageDescription: value }), original);
+  }
+});
+
+test('control characters and line separators cannot create extra quote lines', () => {
+  const note = '\t中文\r\nEnglish\u0000说明\u0085A\u2028B\u2029C\u202eD\u2069';
+  const body = renderReport({ current, coverageDescription: note });
+  assert.deepEqual(body.match(/^> .+$/gm), ['> 中文 English 说明 A B C D']);
+  assert.equal(renderReport({ current, coverageDescription: '\u0000\u202e\t' }), renderReport({ current }));
+});
+
+test('the 500 code point limit is applied before escaping and preserves complete emoji', () => {
+  const prefix = '字'.repeat(498) + '&';
+  const quote = value => renderReport({ current, coverageDescription: value }).match(/^> (.+)$/m)[1];
+  const expected = '字'.repeat(498) + '&#38;📊';
+  assert.equal(quote(prefix + '📊'), expected);
+  assert.equal(quote('  ' + prefix + '📊' + '多'.repeat(1000)), expected);
+  assert.equal(quote('👩‍💻'), '👩‍💻');
+});
+
+test('literal Markdown, HTML and mentions stay inside one plain-text quote', () => {
+  const body = renderReport({ current, coverageDescription: '1. **粗体**\n@team <b>标题</b> [链接](url) | ~' });
+  assert.ok(body.includes('> 1&#46; &#42;&#42;粗体&#42;&#42; &#64;team &#60;b&#62;标题&#60;/b&#62; &#91;链接&#93;(url) &#124; &#126;'));
+});

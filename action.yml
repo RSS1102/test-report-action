@@ -17,6 +17,12 @@ inputs:
     default: '{}'
   performance:
     description: Benchmark JSON containing current and optional baseline profiles and scenarios
+  coverage-description:
+    description: Optional plain-text note below the Coverage heading
+  performance-description:
+    description: Optional plain-text note below the Performance heading
+  stress-description:
+    description: Optional plain-text note below the Stress tests heading
   performance-limit:
     description: Maximum visible performance rows
     default: '5'
