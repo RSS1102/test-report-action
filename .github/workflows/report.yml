@@ -57,9 +57,11 @@ jobs:
         with:
           name: measurements
           path: results
-      - uses: RSS1102/test-report-action@431841beb3ff351add90ccb1f044f0b5b7b8fb74
+      - uses: RSS1102/test-report-action@fc67f4ff8bedcf88dfb52eea3c0a0f7dfb6c1f09
         with:
-          coverage-description: 展示单元测试覆盖率及各模块的覆盖情况，变化值以百分点（pp）表示。
+          coverage-description: |-
+            展示单元测试覆盖率及各模块的覆盖情况。
+            变化值以百分点（pp）表示。
           performance-description: 比较常规规模下生成报告的耗时，耗时越低越好。
           stress-description: 比较大量组件下生成报告的耗时，帮助识别性能瓶颈。
           tests: results/current/tests.json
