@@ -1,6 +1,6 @@
 import { testCounts } from './data.mjs';
 import { benchmarkSection } from './benchmarks.mjs';
-import { text, table, details } from './markdown.mjs';
+import { text, table, details, sectionHeading } from './markdown.mjs';
 
 const metrics = ['lines', 'branches', 'functions', 'statements'];
 const defaultMetrics = Object.fromEntries(
@@ -82,6 +82,7 @@ function testSummary(t) {
 
 export function renderReport({
   current, baseline, tests, base = 'Baseline', groups = {}, assets, performance, stress,
+  coverageDescription, performanceDescription, stressDescription,
   thresholdPercent, thresholdAbsolute,
   performanceLimit = 5, stressLimit = 5, showUnchanged = false,
   definitions = defaultMetrics, runUrl, downloadUrl, suites = [],
@@ -94,7 +95,9 @@ export function renderReport({
     sections.push(`${counts.error ? '❌' : '✅'} ${testSummary(counts)}`);
     if (counts.error) alerts.push('❌ Test run failed');
   }
-  if (current) sections.push('### 🧪 Coverage', coverageSection({ current, baseline, groups }, base, assets));
+  if (current) {
+    sections.push(sectionHeading('🧪 Coverage', coverageDescription), coverageSection({ current, baseline, groups }, base, assets));
+  }
   if (suites.length) {
     const rows = ['| Suite | Passed | Failed | Skipped | Lines | Branches |', '| :--- | ---: | ---: | ---: | ---: | ---: |'];
     const breakdown = [];
@@ -119,6 +122,7 @@ export function renderReport({
   for (const [data, stressMode, limit] of [[performance, false, performanceLimit], [stress, true, stressLimit]]) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Expected a positive integer row limit');
     if (data) sections.push(benchmarkSection({
+      description: stressMode ? stressDescription : performanceDescription,
       data, thresholdPercent, thresholdAbsolute, stress: stressMode, limit, definitions, showUnchanged, base: text(base),
     }));
   }

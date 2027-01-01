@@ -233,3 +233,22 @@ test('confirmation also requires both thresholds, correct direction and matching
   performance.current.profile = { cpu: 'other' };
   assert.doesNotMatch(renderReport({ performance }), /🔴|🟢|No significant changes/);
 });
+
+test('optional descriptions appear as quotes immediately under their own headings', () => {
+  const data = { current: { scenarios: { sample: { median: { firstDrawMs: 12 } } } } };
+  const report = { current, performance: data, stress: data };
+  const body = renderReport({
+    ...report, coverageDescription: '  覆盖率  ', performanceDescription: '首绘耗时', stressDescription: '大数据量',
+  });
+  assert.ok(body.includes('### 🧪 Coverage\n\n> 覆盖率\n\n'));
+  assert.ok(body.includes('### ⏱️ Performance\n\n> 首绘耗时\n\n'));
+  assert.ok(body.includes('### 🔥 Stress tests\n\n> 大数据量\n\n'));
+  assert.equal(body.replace(/^> .*\n\n/gm, ''), renderReport(report));
+});
+
+test('blank notes and absent sections stay hidden, and newlines cannot create sections', () => {
+  assert.equal(renderReport({ current, coverageDescription: ' \n ', stressDescription: 'unused' }), renderReport({ current }));
+  assert.ok(renderReport({ current, coverageDescription: '# title' }).includes('> &#35; title'));
+  const body = renderReport({ current, coverageDescription: '说明\r\n<details> @team' });
+  assert.ok(body.includes('> 说明 &#60;details&#62; &#64;team'));
+});

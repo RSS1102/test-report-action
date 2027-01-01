@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { text, table, details } from './markdown.mjs';
+import { text, table, details, sectionHeading } from './markdown.mjs';
 
 function measurement(key, metric, value, before, confirmed, thresholds) {
   const { direction, unit } = metric;
@@ -22,7 +22,7 @@ function measurement(key, metric, value, before, confirmed, thresholds) {
 }
 
 export function benchmarkSection({
-  stress, data, definitions, limit, showUnchanged, base, thresholdPercent, thresholdAbsolute,
+  stress, description, data, definitions, limit, showUnchanged, base, thresholdPercent, thresholdAbsolute,
 }) {
   const thresholds = {
     ratio: thresholdPercent == null ? data.threshold?.ratio ?? 0.15 : thresholdPercent / 100,
@@ -98,7 +98,7 @@ export function benchmarkSection({
     ...['failed', 'timeout', 'incomplete', 'regressed', 'improved', 'stable', 'uncompared']
       .filter(status => counts.has(status)).map(status => counts.get(status) + ' ' + status)].join(' · ');
   return [
-    '### ' + title, summary,
+    sectionHeading(title, description), summary,
     !comparable && 'No matching baseline profile.',
     !candidates.length && counts.size === 1 && counts.has('stable') && '✅ No significant changes',
     hidden && `⚠️ ${hidden} more flagged rows in the full report.`,

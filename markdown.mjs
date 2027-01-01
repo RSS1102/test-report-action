@@ -2,6 +2,14 @@ export function text(value) {
   return String(value).replace(/[\r\n]+/g, ' ').replace(/[&<>|`*_\[\]@\\]/g, c => `&#${c.charCodeAt(0)};`);
 }
 
+export function sectionHeading(title, description) {
+  const note = description?.trim();
+  if (!note) return '### ' + title;
+  const plain = text(note).replace(/^(?:[#+-]|\d+[.)])|~/g, token =>
+    token.slice(0, -1) + '&#' + token.charCodeAt(token.length - 1) + ';');
+  return '### ' + title + '\n\n> ' + plain;
+}
+
 export function table(label, base, rows, withProgress = false, last = "Change (pp)") {
   const first = withProgress ? `${label} | Progress` : label;
   const align = withProgress ? ':--- | :---' : ':---';
