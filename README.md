@@ -1,6 +1,6 @@
 # Test Report Action
 
-[v0.1.1](https://github.com/RSS1102/test-report-action/releases/tag/v0.1.1) · [查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/1#issuecomment-8248653659) · [采集示例](examples/collect.mjs)
+[v0.1.2](https://github.com/RSS1102/test-report-action/releases/tag/v0.1.2) · [查看真实 PR 报告](https://github.com/RSS1102/test-report-action/pull/2#issuecomment-8291359237) · [采集示例](examples/collect.mjs)
 
 把测试结果、覆盖率、性能和压测汇总到一条 PR 评论中。后续提交自动更新同一条评论，也可以只生成 GitHub Actions 工作流摘要。
 
@@ -17,7 +17,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 在测试任务下载结果后调用。以下示例假设工作区已有 Istanbul 的 `json-summary` 产物。只生成摘要及 `steps.report.outputs.body` 时无需写权限。
 
 ```yaml
-- uses: RSS1102/test-report-action@v0.1.1
+- uses: RSS1102/test-report-action@v0.1.2
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -29,7 +29,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
       }
 ```
 
-示例固定使用 `v0.1.1`。如需跟随 0.x 系列更新，可使用 `RSS1102/test-report-action@v0`。0.x 系列的输入和展示可能调整。有写权限的工作流建议固定到已审核的完整提交 SHA。
+示例固定使用 `v0.1.2`。如需跟随 0.x 系列更新，可使用 `RSS1102/test-report-action@v0`。0.x 系列的输入和展示可能调整。有写权限的工作流建议固定到已审核的完整提交 SHA。
 
 远程调用时默认从 Action 的仓库和引用生成图片地址。私有仓库可用 `assets: off` 保留文字表格。若使用子目录发布，显式指定包含 `progress.svg` 的公开 HTTPS 目录。
 
@@ -39,7 +39,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 
 ```yaml
 - name: Render test report
-  uses: RSS1102/test-report-action@v0.1.1
+  uses: RSS1102/test-report-action@v0.1.2
   id: report
   with:
     coverage: coverage/current/coverage-summary.json
@@ -60,7 +60,7 @@ Action 使用 Node.js 24，无需安装依赖。项目负责运行测试、准�
 
 ## 自定义报告说明
 
-可在 Action 步骤的 `with` 中为各区块单独配置一行说明。说明以引用形式显示在标题下方，支持中文和其他语言。省略、留空或缺少对应报告时不显示说明。已发布的 v0.1.1 尚不支持这些输入。
+可在 Action 步骤的 `with` 中为各区块单独配置一行说明。说明以引用形式显示在标题下方，支持中文和其他语言。省略、留空或缺少对应报告时不显示说明。这些输入从 v0.1.2 开始提供。
 
 说明按纯文本处理，换行、控制字符和双向文本控制符会替换为空格。去除首尾空白后，每段最多保留 500 个 Unicode 码点，再转义 Markdown 特殊字符。直接调用 `renderReport` 时，数字和布尔值会转为字符串，数组、对象及空值会被忽略。
 
@@ -76,7 +76,7 @@ with:
 将各任务的 JSON 下载到同一工作区。调用一次 Action，按套件汇总测试结果，覆盖率、性能与压测共享一条评论。配置示例中的文件路径对应调用方下载后的目录。
 
 ```yaml
-- uses: RSS1102/test-report-action@v0.1.1
+- uses: RSS1102/test-report-action@v0.1.2
   with:
     suites: |
       [
