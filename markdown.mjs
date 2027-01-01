@@ -2,12 +2,19 @@ export function text(value) {
   return String(value).replace(/[\r\n]+/g, ' ').replace(/[&<>|`*_\[\]@\\]/g, c => `&#${c.charCodeAt(0)};`);
 }
 
-export function sectionHeading(title, description) {
-  const note = description?.trim();
-  if (!note) return '### ' + title;
-  const plain = text(note).replace(/^(?:[#+-]|\d+[.)])|~/g, token =>
+function descriptionText(value) {
+  if (!['string', 'number', 'boolean'].includes(typeof value)) return '';
+  // Collapse line breaks and control characters without removing emoji joiners.
+  const line = String(value).replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]+/gu, ' ').trim();
+  // Apply the limit before Markdown escaping, without splitting surrogate pairs.
+  const note = line.match(/^.{0,500}/u)[0].trimEnd();
+  return text(note).replace(/^(?:[#+-]|\d+[.)](?=\s|$))|~/g, token =>
     token.slice(0, -1) + '&#' + token.charCodeAt(token.length - 1) + ';');
-  return '### ' + title + '\n\n> ' + plain;
+}
+
+export function sectionHeading(title, description) {
+  const note = descriptionText(description);
+  return '### ' + title + (note ? '\n\n> ' + note : '');
 }
 
 export function table(label, base, rows, withProgress = false, last = "Change (pp)") {
