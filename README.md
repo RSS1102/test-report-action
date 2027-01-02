@@ -117,15 +117,18 @@ threshold-percent: 15
 threshold-absolute: 5
 ```
 
-两个行数上限均为正整数。性能与压测共用以下规则，每个场景优先显示一个指标，默认只列出失败、确认回退和明显改善，按此顺序排列。全部稳定时只显示 `No significant changes`，展开明细仍可查看所有变化率。
+两个行数上限均为正整数。性能与压测共用以下规则，每个场景优先显示一个指标，默认只列出失败、确认回退、复测不一致和明显改善，按此顺序排列。全部稳定时只显示 `No significant changes`，展开明细仍可查看所有变化率。
 
 | Change | 判定 |
 | --- | --- |
 | ❌ Timeout / OOM / Failed | 场景返回 `error` |
 | 🔴 Regression | 变差幅度同时超过两个阈值，且采集器已复测并在 `regressions` 中确认该指标 |
+| 🟡 Unstable | 采集器在 `current.scenarios[id].unstable` 中列出的指标，两轮结论不一致 |
 | 🟢 Improved | 改善幅度同时超过两个阈值 |
 | ⚪ Stable | 其余可比结果，含未确认的变慢。设置 `show-unchanged: true` 可加入摘要 |
 | — | 缺少可比基线或基线为零 |
+
+例如 `{"median":{"drawMs":223.1},"unstable":["drawMs"]}` 表示首轮测得 223.1 ms，复测未得到相同结论。建议两边的 `median` 都保留首轮值，变化率按这对值计算。缺省 `unstable` 时沿用原有行为。缺少可比基线时不标黄，同一指标若同时满足回退条件则优先标红。
 
 默认相对阈值为 15%，绝对阈值为 5 个指标单位（耗时为 5 ms）。恰好等于阈值不算超过。两个输入均可设为非负数。未指定时，优先采用采集器结果顶层的 `threshold.ratio`（如 0.15）与 `threshold.milliseconds`，再使用默认值。非毫秒指标应按自身单位设置绝对阈值。Action 不执行复测，采集器需提供确认结果。覆盖率仍按百分点比较。
 
