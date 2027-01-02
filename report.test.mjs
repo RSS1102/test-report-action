@@ -290,3 +290,30 @@ test('literal Markdown, HTML and mentions stay inside one plain-text quote', () 
   const body = renderReport({ current, coverageDescription: '1. **粗体**\n@team <b>标题</b> [链接](url) | ~' });
   assert.ok(body.includes('> 1&#46; &#42;&#42;粗体&#42;&#42; &#64;team &#60;b&#62;标题&#60;/b&#62; &#91;链接&#93;(url) &#124; &#126;'));
 });
+
+test('unstable metrics outrank improvements but follow confirmed regressions in both summaries', () => {
+  const data = pair({
+    mixed: { median: { drawMs: 157, interactionMs: 40 }, unstable: ['drawMs'] },
+    slow: { median: { drawMs: 120 }, regressions: ['drawMs'], unstable: ['drawMs'] },
+    fast: { median: { drawMs: 65 }, unstable: ['drawMs'] },
+  });
+  for (const suite of ['performance', 'stress']) {
+    const body = renderReport({ [suite]: data, [suite + 'Limit']: 2 });
+    const summary = body.split('<details>')[0];
+    assert.match(summary, /1 regressed · 2 unstable/);
+    assert.match(summary, /🔴 \+20.00% Regression.*🟡 \+57.00% Unstable/s);
+    assert.match(summary, /1 more flagged/);
+    assert.match(body, /🟡 -35.00% Unstable/);
+    assert.doesNotMatch(summary, /🟢|No significant changes/);
+  }
+});
+
+test('unstable requires comparable values and an array of metric names', () => {
+  const stress = pair({ x: { median: { drawMs: 140 }, unstable: ['drawMs'] } });
+  stress.baseline.profile = { cpu: 'other' };
+  assert.doesNotMatch(renderReport({ stress }), /🟡|Unstable/);
+  for (const invalid of ['drawMs', [true]]) {
+    stress.current.scenarios.x.unstable = invalid;
+    assert.throws(() => renderReport({ stress }), /unstable metric names/);
+  }
+});

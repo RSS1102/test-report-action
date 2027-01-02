@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { text, table, details, sectionHeading } from './markdown.mjs';
 
-function measurement(key, metric, value, before, confirmed, thresholds) {
+function measurement(key, metric, value, before, confirmed, disputed, thresholds) {
   const { direction, unit } = metric;
   if (!['higher', 'lower'].includes(direction) || !unit) throw new Error('Invalid metric definition');
   const digits = Math.max(Math.abs(before ?? 0), Math.abs(value)) < 1 ? 4 : 2;
@@ -15,10 +15,11 @@ function measurement(key, metric, value, before, confirmed, thresholds) {
   const significant = percent != null && Math.abs(value - before) > thresholds.absolute
     && Math.abs(value - before) > Math.abs(before) * thresholds.ratio;
   const regression = significant && gain < 0 && confirmed;
-  const improved = significant && gain > 0;
-  const icon = regression ? '🔴' : improved ? '🟢' : '⚪';
+  const unstable = percent != null && disputed && !regression;
+  const improved = significant && gain > 0 && !unstable;
+  const icon = regression ? '🔴' : unstable ? '🟡' : improved ? '🟢' : '⚪';
   const change = percent == null ? '—' : icon + ' ' + (percent > 0 ? '+' : '') + percent.toFixed(2) + '%';
-  return { key, cells, gain, change, regression, improved, comparable: percent != null };
+  return { key, cells, gain, change, regression, unstable, improved, comparable: percent != null };
 }
 
 export function benchmarkSection({
@@ -46,12 +47,16 @@ export function benchmarkSection({
     const load = Number.isFinite(result.load) ? result.load : 0;
     const regressions = result.regressions ?? [];
     if (!Array.isArray(regressions)) throw new Error('Expected an array of confirmed regressions');
+    const unstable = result.unstable ?? [];
+    if (!Array.isArray(unstable) || unstable.some(key => typeof key !== 'string')) {
+      throw new Error('Expected an array of unstable metric names');
+    }
     const metrics = [];
     for (const [key, metric] of Object.entries(definitions)) {
       const value = result.median?.[key];
       if (!Number.isFinite(value)) continue;
       const before = Number.isFinite(previous?.[key]) ? previous[key] : null;
-      metrics.push(measurement(key, metric, value, before, regressions.includes(key), thresholds));
+      metrics.push(measurement(key, metric, value, before, regressions.includes(key), unstable.includes(key), thresholds));
     }
     const record = status => counts.set(status, (counts.get(status) ?? 0) + 1);
     if (result.error || !metrics.length) {
@@ -65,37 +70,39 @@ export function benchmarkSection({
       continue;
     }
     const ranked = metrics.toSorted((a, b) => {
-      if (a.regression !== b.regression) return a.regression ? -1 : 1;
+      if (a.regression !== b.regression) return a.regression || a.unstable ? -1 : 1;
+      if (a.unstable !== b.unstable) return a.unstable ? -1 : 1;
       if (a.improved !== b.improved) return a.improved ? -1 : 1;
       if (a.comparable !== b.comparable) return a.comparable ? -1 : 1;
-      return a.regression ? a.gain - b.gain : b.gain - a.gain;
+      return a.regression || a.unstable ? a.gain - b.gain : b.gain - a.gain;
     });
     const primary = ranked[0];
     if (primary.regression) record('regressed');
     else if (!metrics.some(m => m.comparable)) record('uncompared');
+    else if (primary.unstable) record('unstable');
     else if (primary.improved) record('improved');
     else record('stable');
 
     // Keep complete details in configured order and only one summary row per scenario.
     for (const m of metrics) {
       const label = name + ' · ' + text(m.key);
-      const row = `| ${label} | ${m.cells} | ${m.change}${m.regression ? ' Regression' : ''} |`;
+      const row = `| ${label} | ${m.cells} | ${m.change}${m.regression ? ' Regression' : m.unstable ? ' Unstable' : ''} |`;
       all.push(row);
-      if (m !== primary || (!m.regression && !m.improved && !showUnchanged)) continue;
-      candidates.push({ row, priority: m.regression ? 1 : m.improved ? 2 : 3, load, gain: m.gain });
+      if (m !== primary || (!m.regression && !m.unstable && !m.improved && !showUnchanged)) continue;
+      candidates.push({ row, priority: m.regression ? 1 : m.unstable ? 2 : m.improved ? 3 : 4, load, gain: m.gain });
     }
   }
   candidates.sort((a, b) => {
     if (a.priority !== b.priority) return a.priority - b.priority;
     if (stress && a.priority !== 1) return b.load - a.load;
-    if (a.priority === 1) return a.gain - b.gain;
+    if (a.priority === 1 || a.priority === 2) return a.gain - b.gain;
     return b.gain - a.gain;
   });
-  const hidden = candidates.slice(limit).filter(item => item.priority < 2).length;
+  const hidden = candidates.slice(limit).filter(item => item.priority < 3).length;
   const title = stress ? '🔥 Stress tests' : '⏱️ Performance';
   const count = scenarios.length;
   const summary = [count + (count === 1 ? ' scenario' : ' scenarios'),
-    ...['failed', 'timeout', 'incomplete', 'regressed', 'improved', 'stable', 'uncompared']
+    ...['failed', 'timeout', 'incomplete', 'regressed', 'unstable', 'improved', 'stable', 'uncompared']
       .filter(status => counts.has(status)).map(status => counts.get(status) + ' ' + status)].join(' · ');
   return [
     sectionHeading(title, description), summary,
